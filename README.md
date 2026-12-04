@@ -81,6 +81,21 @@ Melihat riwayat checkpoint run lama (tanpa memanggil LLM):
 python main.py <thread_id>
 ```
 
+## Melihat jejak run di LangSmith (opsional)
+
+[LangSmith](https://smith.langchain.com) menampilkan jejak (*trace*) tiap run: urutan node, prompt yang
+dikirim ke LLM, jawabannya, jumlah token, durasi, dan error. Tidak perlu mengubah kode agent, cukup
+tambahkan ke `.env` (lihat `.env.example`):
+
+```
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=isi-api-key-langsmith
+LANGSMITH_PROJECT=belajar-article-creation
+```
+
+Jalankan `python main.py`, lalu buka project tersebut di LangSmith. Perhatikan bahwa saat tracing aktif,
+topik, prompt, dan isi artikel dikirim ke server LangSmith. Set `LANGSMITH_TRACING=false` untuk mematikannya.
+
 ## Struktur folder
 
 ```

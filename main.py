@@ -1,11 +1,18 @@
+import os
 import sys
 import uuid
 from pathlib import Path
 
+from dotenv import load_dotenv
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
 from graph.workflow import create_workflow
+
+# Muat isi .env ke environment variable proses ini. config/settings.py memang
+# sudah membaca .env, tapi hanya untuk objek Settings; library LangSmith
+# mencari variabel LANGSMITH_* di environment, jadi perlu dimuat di sini.
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # File database checkpoint, disimpan di folder memory/ (diabaikan git).
 # Dihitung dari lokasi file ini agar tidak bergantung pada folder kerja.
@@ -87,6 +94,18 @@ def ask_topic() -> str | None:
         print("Topik tidak boleh kosong, coba lagi.")
 
 
+def describe_tracing() -> str:
+    """Keterangan singkat apakah run ini akan dikirim ke LangSmith."""
+    if os.getenv("LANGSMITH_TRACING", "").strip().lower() != "true":
+        return "LangSmith tracing: nonaktif"
+
+    if not os.getenv("LANGSMITH_API_KEY"):
+        return "LangSmith tracing: diminta aktif, tapi LANGSMITH_API_KEY belum diisi"
+
+    project = os.getenv("LANGSMITH_PROJECT") or "default"
+    return f"LangSmith tracing: aktif (project: {project})"
+
+
 def main() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
@@ -118,11 +137,19 @@ def main() -> None:
         # baru tiap run: kalau thread lama dipakai ulang, nilai lama (mis.
         # feedback, revision_count) masih ada di state dan terbawa ke run baru.
         thread_id = str(uuid.uuid4())
-        config = {"configurable": {"thread_id": thread_id}}
+        # run_name dan tags hanya label agar run mudah dicari di LangSmith.
+        # thread_id juga ikut terkirim sebagai metadata, sehingga run sebelum
+        # dan sesudah persetujuan manusia bisa dikelompokkan jadi satu thread.
+        config = {
+            "configurable": {"thread_id": thread_id},
+            "run_name": "article-creation",
+            "tags": ["latihan-langgraph"],
+        }
 
         print("=== INITIAL STATE ===")
         print(initial_state)
         print(f"thread_id: {thread_id}")
+        print(describe_tracing())
 
         # stream() menjalankan workflow seperti invoke(), tapi menghasilkan
         # (yield) output setiap kali sebuah node selesai, jadi progres bisa
